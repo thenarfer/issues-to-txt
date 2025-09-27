@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.dist/
+.build/
+.venv/
+venv/
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# Local secrets (do not commit)
+.secrets

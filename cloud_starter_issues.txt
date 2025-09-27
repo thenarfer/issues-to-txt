@@ -1,0 +1,1104 @@
+GitHub Issues Export
+Generated: 2025-09-27 20:39:26Z
+User: thenarfer
+Scope: owner=thenarfer repo=cloud-starter
+State: all
+Include PRs: False
+Since: -
+Filters: assignee=- creator=- labels=- milestone=-
+
+================================================================================
+
+
+--------------------------------------------------------------------------------
+[1/1] Repository: thenarfer/cloud-starter
+--------------------------------------------------------------------------------
+
+#1 [CLOSED] Bootstrap repository and MVP scope
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P0, role:po-owned, role:dev-owned
+  Created: 2025-09-02T11:30:05Z | Updated: 2025-09-09T10:09:23Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/1
+
+### Summary
+Create the tiniest working repository and README that define the MVP scope and prevent scope creep.
+    Provide a runnable CLI entrypoint named `spin` with `--help`. **Outcome:** a runnable `spin
+    --help` proves the project exists and frames the sprint.
+
+### Acceptance Criteria (PO-owned)
+- [ ] README states **Product Goal**, **Sprint Goal**, and explicit **Non-goals** (multi-cloud,
+    SSH/provisioners, IAM hardening, autoscaling, cost policies beyond teardown)
+- [ ] README documents the three MVP commands: `spin up --count X`, `spin status`, `spin down`
+- [ ] Prerequisites listed: Python `>= 3.11` and AWS credentials/region configured (env or `~/.aws`)
+- [ ] Demo script included as copy/paste steps for stakeholders
+
+### Developer Notes (Dev-owned; not acceptance criteria)
+- Repo skeleton: `src/`, `.gitignore`, and either `pyproject.toml` or `requirements.txt`
+- CLI entrypoint `spin` using `argparse`; basic logging to stdout
+- No cloud calls yet; placeholders only
+
+### Demo
+```bash
+./spin --help
+````
+
+### Definition of Done
+
+    … (truncated)
+
+#2 [CLOSED] AWS configuration and deterministic tagging
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P0
+  Created: 2025-09-02T18:16:39Z | Updated: 2025-09-09T10:09:38Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/2
+
+### Summary
+Establish a predictable AWS configuration and tagging policy so the tool only touches the resources
+    it creates.
+
+### Acceptance Criteria (PO-owned)
+- [ ] Tool discovers AWS credentials and region from environment or `~/.aws` and fails fast with a
+    helpful message if missing
+- [ ] Every created instance will receive tags: `Project=cloud-starter`, `Owner=<your-alias>`,
+    `Session=<timestamp>`
+- [ ] Provide a helper that returns only **managed** instances (i.e., filtered by the tags above)
+
+### Developer Notes (Dev-owned; not acceptance criteria)
+- Centralize boto3 session/region handling (e.g., `aws_client()` helper)
+- Define tag constants and a `managed_filters()` helper used by all commands
+- Gracefully handle “no managed instances yet” (return empty list)
+
+### Demo
+```bash
+# From a Python REPL or tiny smoke script, show discovery works:
+# (Example) prints detected account/region; managed list = 0 when none exist
+````
+
+### Definition of Done
+
+    … (truncated)
+
+#3 [OPEN] `spin up --count X` (launch instances)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P0
+  Created: 2025-09-02T18:17:54Z | Updated: 2025-09-09T13:56:47Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/3
+
+### Summary
+Launch X small EC2 instances quickly, tag them, and print essential details.
+
+### Acceptance Criteria (PO-owned)
+- [ ] Launches X `t3.micro` instances in the default VPC with the latest Amazon Linux AMI
+- [ ] Outputs table with: `InstanceId`, `PublicIp` (if assigned), `State`, and additional fields
+    (`Group`, `Count`, `Type`, `Region`, `Ids`) for richer context.
+- [ ] Bounded wait until each instance is `running` (≤ 90s)
+- [ ] Required tags applied to all instances
+
+### Developer Notes (Dev-owned; not acceptance criteria)
+- Resolve latest Amazon Linux AMI via SSM
+- Implement a bounded waiter; render a small table for output
+- Reuse the tag helpers from Issue 2
+
+### Demo
+```bash
+./spin up --count 3
+# Expect 3 InstanceIds/IPs printed; State=running
+````
+
+### Definition of Done
+
+* [ ] From a clean repo, command above works as described
+    … (truncated)
+
+#4 [OPEN] `spin status` (health report)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P1
+  Created: 2025-09-02T18:20:26Z | Updated: 2025-09-10T20:56:13Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/4
+
+### Summary
+Show whether managed instances are actually usable using AWS status checks.
+
+### Acceptance Criteria (PO-owned)
+- [x] For each managed instance, output: `InstanceId`, `State`, `Health=OK|IMPAIRED|INITIALIZING`,
+    `Uptime (minutes)`
+- [x] Health is derived from AWS **instance and system** status checks
+- [ ] Only includes instances with our tags; handles “none found” gracefully
+
+### Developer Notes (Dev-owned; not acceptance criteria)
+- Use `DescribeInstanceStatus`; compute uptime from launch time
+- Friendly output; avoid failing when checks are still initializing
+
+### Demo
+```bash
+./spin status
+# After 'spin up', shows instances; once checks pass, Health=OK
+````
+
+### Definition of Done
+
+* [x] Command outputs as specified and copes with zero instances
+* [ ] README updated with example output
+* [x] Issue is linked to the Project board and labeled (`type:story`, `priority:P1`)
+
+#5 [OPEN] `spin down` (safe teardown)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P1
+  Created: 2025-09-02T18:23:10Z | Updated: 2025-09-09T10:08:29Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/5
+
+### Summary
+Terminate only our managed instances, wait for completion, and print a summary.
+
+### Acceptance Criteria (PO-owned)
+- [ ] Terminates **only** instances with our tags
+- [ ] Waits until state=`terminated` (bounded timeout) and prints a summary count
+- [ ] No-op if none found; exit 0 with a helpful message
+
+### Developer Notes (Dev-owned; not acceptance criteria)
+- Implement termination and a waiter; idempotent behavior
+- Reuse tag filters; avoid touching non-managed resources
+
+### Demo
+```bash
+./spin down
+# After 'spin up', instances are terminated; 'spin status' shows none
+````
+
+### Definition of Done
+
+* [ ] Command behaves as specified and is safe/idempotent
+* [ ] README updated with teardown note to control costs
+* [ ] Issue is linked to the Project board and labeled (`type:story`, `priority:P1`)
+
+#6 [CLOSED] Add Definition of Done (DoD) and Definition of Ready (DoR) docs
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P0
+  Created: 2025-09-02T19:23:43Z | Updated: 2025-09-09T13:00:37Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/6
+
+### Summary
+Add team working agreements for quality (DoD) and pullability (DoR) so stories are consistent and
+    reviewable.
+
+### Acceptance Criteria (PO-owned)
+- [ ] `docs/DoD.md` exists with the agreed checklist
+- [ ] `docs/DoR.md` exists with the agreed checklist
+- [ ] README links to both docs
+
+### Developer Notes (Dev-owned; not acceptance criteria)
+- Create branch `docs/dod-dor`
+- Add both markdown files; update README with two links
+- Open PR with demo = screenshots or links showing docs render
+
+### Demo
+- README shows links:
+  - `[Definition of Ready](docs/DoR.md)`
+  - `[Definition of Done](docs/DoD.md)`
+- Clicking links renders the documents in GitHub
+
+### Definition of Done
+- [ ] PR merged to `main`
+- [ ] Issue linked to PR (`Closes #<this-issue-id>`)
+- [ ] Project status = Done; milestone = current sprint
+
+
+#7 [CLOSED] Add CODEOWNERS and PR template
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: -
+  Labels: -
+  Created: 2025-09-03T08:46:16Z | Updated: 2025-09-09T10:09:17Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/7
+
+AC:
+
+* `.github/CODEOWNERS` exists with `* @thenarfer`
+* `.github/PULL_REQUEST_TEMPLATE.md` exists with the checklist above
+
+#9 [CLOSED] Adopt `src/` layout (rename `app` → `src`)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P0
+  Created: 2025-09-03T11:29:24Z | Updated: 2025-09-03T12:45:07Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/9
+
+ * AC:
+   * code moved to `src/cloud_starter/`
+   * CI still passes
+
+#15 [CLOSED] ✨ Set up Copilot instructions
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: Copilot
+  Labels: -
+  Created: 2025-09-08T10:07:06Z | Updated: 2025-09-09T10:10:37Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/15
+
+Configure instructions for this repository as documented in [Best practices for Copilot coding agent
+    in your repository](https://gh.io/copilot-coding-agent-tips).
+
+<Onboard this repo>
+
+#19 [CLOSED] feat(up): resolve latest AL2023 AMI via SSM (P0/S)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P0
+  Created: 2025-09-08T20:04:39Z | Updated: 2025-09-09T14:48:32Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/19
+
+### Summary
+
+Replace the static AMI map with **dynamic resolution** from SSM Parameter Store. We’ll use the
+    public parameter for Amazon Linux 2023 (x86_64) so `spin up --apply` always launches with the
+    current AL2023 image.
+
+### Acceptance Criteria (PO-owned)
+
+* AMI ID is fetched from SSM path
+  `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-6.1-x86_64`.
+* Works in the default region (eu-north-1) and any region we later allow.
+* Architecture x86_64 only (arm64 out of scope).
+* On failure (missing/forbidden/unsupported region), **exit non-zero** with an actionable message
+    that includes the exact parameter name and a remedy.
+* Unit tests cover the resolver; existing tests remain green.
+
+### Developer Notes (not acceptance)
+
+* Add `resolve_ami_via_ssm(region) -> str` in `src/cloud_starter/aws.py`.
+* Keep the safety interlocks; this only affects the **live** path under `--apply`+`SPIN_LIVE=1`.
+* In moto tests: seed SSM with a fake AMI (e.g., `ami-1234567890abcdef0`).
+
+### Demo
+
+    … (truncated)
+
+#20 [CLOSED] feat(up): bounded waiter + --table output (P0/S)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P0
+  Created: 2025-09-08T20:04:41Z | Updated: 2025-09-09T16:38:43Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/20
+
+### Summary
+After live `spin up --apply`, wait (bounded) until instances reach `running` and support a human-
+    friendly `--table` view. JSON remains the default output.
+
+### Acceptance Criteria (PO-owned)
+- Default output remains JSON with: `applied`, `group`, `ids`, `count`, `type`, `region`.
+- Add bounded waiter (≤ 90s) for `running`; on timeout, exit non-zero with actionable guidance.
+- `--table` prints: `InstanceId | PublicIp | State | SpinGroup` (pretty, single header, stable
+    order).
+- Works when `--count N` > 1; waits for **all** instances.
+- Dry-run output unchanged; table only applies to live runs.
+- Exit code:
+  - `0` on success,
+  - non-zero on timeout or API/auth/region errors (clear, actionable message).
+
+### Developer Notes (not acceptance)
+- Reuse tag filters and group handling from existing code.
+- Keep JSON default; table is opt-in.
+- Tests under moto cover: waiter success, timeout path (shortened bound), and table formatting.
+
+### Demo
+```bash
+# safe live via moto
+export SPIN_OWNER=@you SPIN_LIVE=1 AWS_DEFAULT_REGION=eu-north-1
+    … (truncated)
+
+#21 [CLOSED] feat(status): show health+uptime and --table view (P1/S)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P1
+  Created: 2025-09-08T20:05:50Z | Updated: 2025-09-09T19:25:17Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/21
+
+Summary
+Show operational health and uptime for managed instances, and support a `--table` view. JSON remains
+    default output for automation.
+
+Acceptance Criteria (PO-owned)
+- Only lists **managed** instances (tags: Project=cloud-starter, ManagedBy=spin, Owner=<you>;
+    optional SpinGroup filter via `--group`).
+- For each instance, JSON fields include:
+  - `id`, `state`, `health` (OK|IMPAIRED|INITIALIZING|UNKNOWN), `uptime_min` (integer), `public_ip`
+    (if assigned), `tags`.
+- `--table` prints: `InstanceId | State | Health | Uptime(min) | SpinGroup` (pretty, single header,
+    stable column order).
+- Graceful when checks still initializing: do **not** fail; show `health=INITIALIZING`.
+- Dry-run (`SPIN_DRY_RUN=1` or no live interlock) returns `[]` without calling AWS.
+- Exit code:
+  - `0` on success (even if list is empty),
+  - non-zero on API/auth/region errors with actionable messages.
+
+Developer Notes (not acceptance)
+- Health derived from **instance** and **system** status checks (DescribeInstanceStatus).
+- Compute `uptime_min` from LaunchTime.
+- Keep JSON as default; `--table` is opt-in.
+- Tests under moto cover: empty list, initializing, OK, impaired, and table formatting.
+
+    … (truncated)
+
+#22 [CLOSED] feat(down): waiter to terminated and friendly summary (P1/XS)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:story, priority:P1
+  Created: 2025-09-08T20:06:12Z | Updated: 2025-09-10T19:43:16Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/22
+
+### Summary
+
+After `down --apply`, poll until instances reach `terminated` (bounded), and add a concise human
+    summary in addition to the JSON.
+
+### Acceptance Criteria (PO-owned)
+* Default output remains **JSON** with `applied` and `terminated` IDs.
+* Bounded waiter to `terminated`; timeout → **non-zero** with remedy text.
+* One-line human summary is printed after JSON, e.g. `Terminated 3 instance(s) in group xyz123
+    (owner=@you).`
+* If nothing to terminate (no managed instances matching filters), exit **0** with JSON `{
+    "applied": true, "terminated": [] }` and print a friendly summary (“nothing to do”).
+
+### Developer Notes (not acceptance)
+* Reuse owner/group filters; keep `--group` requirement by default.
+* Respect `SPIN_ALLOW_GLOBAL_DOWN` override behavior.
+
+### Demo
+```bash
+export SPIN_OWNER=@you SPIN_LIVE=1
+spin down --group <group> --apply
+```
+
+### Definition of Done
+    … (truncated)
+
+#26 [OPEN] feat(status): paginate beyond 1000 instances (P2/M)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: -
+  Labels: type:story, priority:P2
+  Created: 2025-09-10T19:03:33Z | Updated: 2025-09-10T19:03:33Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/26
+
+### Summary
+
+Status currently fetches instances with `MaxResults=1000` but does not handle pagination correctly
+    (NextToken loop). This can drop instances if a user owns more than 1000.
+
+### Acceptance Criteria (PO-owned)
+
+* [ ] Status handles `NextToken` and fetches **all pages** of results.
+* [ ] JSON and table output include all instances across pages.
+* [ ] Works safely in dry-run mode (returns `[]`).
+
+### Developer Notes (Dev-owned; not AC)
+
+* Update `_status_live` to correctly accumulate across `NextToken`.
+* Add test to simulate 2 pages under moto (if supported), or fallback to unit test with fake
+    response.
+* Should not impact existing AC for `health` and `uptime_min`.
+
+### Demo
+
+```bash
+# Simulate >1000 instances (mocked or faked)
+spin status --table
+# Expect all instances listed, not capped at 1000
+    … (truncated)
+
+#28 [CLOSED] chore(issues): adopt GitHub Issue Forms for consistency
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P2, type:chore, size:S, area:process
+  Created: 2025-09-11T10:46:01Z | Updated: 2025-09-11T18:03:41Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/28
+
+### Summary
+
+Adopt consistent, guided GitHub Issue Forms so every item has clear AC (checkbox style), demo
+    commands, and triage metadata (priority/size/area). Add a DoR quick-check so “Ready” means the
+    work is clear and testable.
+
+### Why (problem / context)
+
+* Reduce ambiguity and rework.
+* Ensure AC + demo are present **before** work starts.
+* Make triage predictable and sprint-ready.
+
+### Acceptance Criteria (PO-owned; what must be true *after* the change)
+
+* [ ] `.github/ISSUE_TEMPLATE/bug.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/chore.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/docs-fast-track.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/feature.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/spike.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/tech-debt.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/config.yml` disables blank issues and links to our DoR/DoD docs.
+
+* [ ] Each form:
+
+    … (truncated)
+
+#30 [CLOSED] chore(issues): adopt consistent GitHub Issue Forms (story/bug/tech-debt)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P1, type:chore, size:S
+  Created: 2025-09-11T11:47:32Z | Updated: 2025-09-11T16:09:17Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/30
+
+### Summary
+
+Adopt consistent, guided GitHub Issue Forms so every item has clear AC (checkbox style), demo
+    commands, and triage metadata (priority/size/area). Add a DoR quick-check so “Ready” means the
+    work is clear and testable.
+
+### Why (problem / context)
+
+* Reduce ambiguity and rework.
+* Ensure AC + demo are present **before** work starts.
+* Make triage predictable and sprint-ready.
+
+### Acceptance Criteria (PO-owned; what must be true *after* the change)
+
+* [ ] `.github/ISSUE_TEMPLATE/01_story.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/02_bug.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/03_tech_debt.yml` is added and appears under **New issue**.
+* [ ] `.github/ISSUE_TEMPLATE/config.yml` disables blank issues and links to our DoR/DoD docs.
+* [ ] Each form:
+
+  * [ ] preloads **AC** as `- [ ]` checklist items (author edits),
+  * [ ] includes **Demo (commands & expected output)**,
+  * [ ] includes **DoR (quick check)** checkboxes,
+  * [ ] provides dropdowns for **Priority** (P0-P3), **Size** (XS-L), and optional **Area** (e.g.,
+    … (truncated)
+
+#31 [CLOSED] chore(pr-templates): adopt typed PR templates (story/bug/tech-debt) & enable chooser
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P2, type:chore
+  Created: 2025-09-11T15:38:38Z | Updated: 2025-09-12T18:51:45Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/31
+
+### Task
+
+**Summary**
+Adopt multiple PR templates under `.github/PULL_REQUEST_TEMPLATE/` (feature, bug, tech-debt) and
+    remove the root default so GitHub shows the chooser.
+
+**AC**
+- [ ] Several new templates exist and appear in the PR **Choose a template** menu.
+- [ ] Templates contain Why / What changed / How to test / Safety / Checklist / Links where
+    meaningful.
+- [ ] DoD updated to state “PR uses matching template and proves AC.”
+- [ ] Sample PR created using each template (commented below this issue).
+
+**Demo**
+Open a new PR → **Choose a template** → pick the correct one → verify sections appear.
+
+**DoR (quick check)**
+- [ ] Scope is clear & testable
+- [ ] No new labels needed
+- [ ] PR templates added to comments below
+
+### Definition of Done
+
+* [ ] `docs/DoR.md` and `docs/DoD.md` are added **verbatim** per the templates attached in the issue
+    … (truncated)
+
+#32 [CLOSED] docs(process): add DoR & DoD docs and link from README
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: -
+  Labels: priority:P2, type:chore
+  Created: 2025-09-11T15:39:24Z | Updated: 2025-09-14T14:34:22Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/32
+
+### Task
+
+Add/refresh `docs/DoR.md` and `docs/DoD.md` to align with our Issue Forms & PR templates so work
+    flows are consistent and acceptance is verifiable.
+
+## Why (problem / context)
+
+We’ve standardized how we create issues and PRs; the DoR/DoD must reflect that (AC as checkboxes +
+    demo, safety interlocks, CI green, post-merge hygiene). Having these docs in-repo gives POs and
+    devs a single source of truth.
+
+## Acceptance Criteria
+
+* [ ] Add **`docs/DoR.md`** using the exact content in **Comment 1** on this issue
+* [ ] Add **`docs/DoD.md`** using the exact content in **Comment 2** on this issue
+* [ ] Update **README** “How we work” section to link both docs
+* [ ] Open PR from a branch (suggested: `docs/update-dor-dod`), use the **Docs/Tech-Debt PR
+    template**, **Closes this issue**
+* [ ] CI passes; PR is **squash merged**; branch deleted
+* [ ] Project card moved to **Done**; milestone updated
+
+## Non-goals
+
+* Changing Issue Forms or PR templates (separate issues)
+    … (truncated)
+
+#35 [CLOSED] chore(Process/Project): delete the legacy .github/ISSUE_TEMPLATE/story.yml
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: -
+  Labels: -
+  Created: 2025-09-12T10:06:53Z | Updated: 2025-09-12T10:50:03Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/35
+
+### Area / Scope (optional)
+
+Process/Project
+
+### Debt type
+
+Cleanup
+
+### Why now (risk/benefit)
+
+Outdated file left behind from last PR #34 (.github/ISSUE_TEMPLATE/story.yml). No risk since we have
+    feature.yml as the new version
+
+### Proposed change
+
+Delete .github/ISSUE_TEMPLATE/story.yml
+
+### Acceptance Criteria (checklist)
+
+- [ ] No functional behavior change (unless stated)
+- [ ] CI green; tests updated if necessary
+- [ ] Docs/README updated if user-visible
+- [ ] Rollback plan (or safely reversible)
+- [ ] File is removed <-
+    … (truncated)
+
+#39 [OPEN] chore(ci): pin CodeQL actions to SHAs + add concurrency
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P0, type:chore, size:S, area:ci, area:process
+  Created: 2025-09-14T14:38:49Z | Updated: 2025-09-14T14:38:49Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/39
+
+### Area / Scope (optional)
+
+Tests/CI
+
+### Debt type
+
+Process
+
+### Why now (risk/benefit)
+
+* **Supply-chain hardening:** Floating tags (`@v3`, `@v4`) are mutable and can be retagged; pinning
+    to **immutable commit SHAs** reduces risk.
+* **CI hygiene & cost:** Concurrency prevents duplicate runs for the same workflow/ref, cutting
+    noise and wasted compute.
+
+### Proposed change
+
+* In **`.github/workflows/codeql.yml`**:
+
+  1. **Add top-level concurrency**:
+
+     ```yaml
+     concurrency:
+       group: ${{ github.workflow }}-${{ github.ref }}
+    … (truncated)
+
+#40 [OPEN] chore(ci): detect co-located tests in PR tests gate
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: -
+  Labels: type:tech-debt
+  Created: 2025-09-14T14:40:23Z | Updated: 2025-09-16T16:08:23Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/40
+
+### Area / Scope (optional)
+
+Tests/CI
+
+### Debt type
+
+Process
+
+### Why now (risk/benefit)
+
+* Current filters only match conventional test dirs (`tests/**`, `spec/**`, etc.) and can **miss co-
+    located tests** (e.g., `foo.py` + `foo.test.ts`, `bar.spec.tsx`, `*_test.go`).
+* Leads to **false negatives** (gate claims “no tests changed” when they did), reducing trust and
+    slowing PRs.
+
+
+### Proposed change
+
+* In **`.github/workflows/pr-tests-required.yml`**, extend the `tests:` filter under the
+    `dorny/paths-filter@v3` step to include common co-located patterns:
+
+  **Before (context):**
+
+  ```yaml
+    … (truncated)
+
+#41 [OPEN] chore(ci): re-run PR issue gate on label changes and ready_for_review
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:chore
+  Created: 2025-09-14T14:43:01Z | Updated: 2025-09-16T16:07:25Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/41
+
+### Area / Scope (optional)
+
+Process/Project
+
+### Debt type
+
+Process
+
+### Why now (risk/benefit)
+
+* Currently the gate only runs on `opened/edited/synchronize/reopened`.
+* When a dev adds/removes the **`no-issue`** bypass label or flips **Draft → Ready for review**, the
+    check **doesn’t re-run** unless they push another commit, causing confusion and delays.
+* Triggering on **`labeled`**, **`unlabeled`**, and **`ready_for_review`** fixes this with minimal
+    churn.
+
+
+### Proposed change
+
+In **`.github/workflows/pr-requires-issue.yml`**, expand the trigger types:
+
+```yaml
+on:
+  pull_request_target:
+    … (truncated)
+
+#42 [OPEN] chore(ci): refine PR issue gate (draft skip, word boundaries, refs/cross-repo/URL forms)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: -
+  Labels: type:tech-debt
+  Created: 2025-09-14T15:04:09Z | Updated: 2025-09-16T16:07:37Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/42
+
+### Area / Scope (optional)
+
+Tests/CI
+
+### Debt type
+
+Process
+
+### Why now (risk/benefit)
+
+The current regex gate causes **false positives** (e.g. matching “disclosed”) and **false
+    negatives** (missing `Refs #123`, `owner/repo#123`, or full GitHub issue URLs).
+This reduces trust in CI, slows down contributors, and increases support overhead.
+Improving this now will make contributor experience smoother and CI signals clearer.
+
+
+### Proposed change
+
+In **`.github/workflows/pr-requires-issue.yml`**, modify the `actions/github-script@v7` step’s
+    `script:` to:
+
+- Skip gate on Draft PRs (mirrors test gate).
+- Keep `no-issue` label bypass (case-insensitive).
+- Harden regex matching with word boundaries.
+    … (truncated)
+
+#43 [CLOSED] chore(process): Sprint Plan → Milestone system (Issue Form + /sync-sprint)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P2, type:chore
+  Created: 2025-09-15T06:42:39Z | Updated: 2025-09-16T10:35:47Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/43
+
+### Task
+
+Implement a lightweight system to keep Sprint milestones consistently structured by syncing from a
+    “Sprint Plan” Issue Form.
+
+---
+
+## Deliverables (files & behavior)
+
+1. **Issue Form — Sprint Plan**
+
+   * Path: `.github/ISSUE_TEMPLATE/sprint-plan.yml`
+   * Provides fields: Milestone name (exact), Start/End dates (`YYYY-MM-DD`), Sprint Goal, Scope
+    (Committed P0s), Stretch (optional), Non-goals, Demo Script, Risks & Mitigations, Ways of
+    Working, Done when
+   * Label on created issues: `sprint-plan`
+
+2. **Workflow — sprint-sync (slash commands)**
+
+   * Path: `.github/workflows/sprint-sync.yml`
+   * Triggers on `issue_comment` (created/edited) for issues labeled `sprint-plan`
+   * Commands:
+     • `/help-sprint` → lists commands
+     • `/preview-sprint` → renders milestone description as a comment
+    … (truncated)
+
+#46 [OPEN] chore(metrics): track PR lead time and display chart in README
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: Copilot
+  Labels: priority:P2, type:chore
+  Created: 2025-09-15T10:14:00Z | Updated: 2025-09-15T10:14:00Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/46
+
+### Task
+
+We want to start tracking engineering metrics directly in this repo to build transparency into how
+    we work.
+The first MVP metric is **PR lead time** (time from PR created → PR merged).
+
+Plan:
+- Create a metrics sub-repo under `.github/metrics/`.
+- Write a Python script that:
+  - Uses the GitHub GraphQL API to fetch merged PRs (createdAt, mergedAt).
+  - Calculates lead time for each PR.
+  - Aggregates weekly statistics (p50, p90).
+  - Outputs:
+    - An SVG chart (preferred, else PNG) visualizing weekly median/p90 lead times.
+    - A small Markdown table with the latest values.
+- Store generated artifacts in `.github/metrics/`.
+- Add/update `README.md` to embed the chart and table.
+- Create a GitHub Action workflow that:
+  - Runs when a PR is merged.
+  - Executes the script and regenerates outputs.
+  - Commits results back to the repo.
+- Ensure output is clean and incremental:
+  - No manual steps required once set up.
+  - Chart updates visible in `main` README automatically.
+    … (truncated)
+
+#48 [OPEN] chore(forms): clarify Demo Script field as Markdown in the Sprint Plan issue form
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: Copilot
+  Labels: priority:P2, size:XS, area:process, type:tech-debt
+  Created: 2025-09-16T15:06:49Z | Updated: 2025-09-16T15:06:49Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/48
+
+### Area / Scope (optional)
+
+Process/Project
+
+### Debt type
+
+Cleanup
+
+### Why now (risk/benefit)
+
+- Currently, the **Demo Script** field in the Sprint Plan issue form is a plain `textarea`.
+- Contributors may not realize they can (and should) use **Markdown features** like code blocks,
+    lists, and headings.
+- This can lead to unclear or inconsistent demo scripts, especially when commands or expected
+    outputs need to be shown.
+
+Updating the field type and description improves **clarity and structure** with minimal change.
+
+### Proposed change
+
+### Proposed change
+- In `.github/ISSUE_TEMPLATE/sprint-plan.yml`:
+  - Update the **Demo Script** field definition from:
+    ```yaml
+    … (truncated)
+
+#50 [OPEN] Sprint 5 — CI Gates & Supply-Chain Hygiene (2025-09-16 → 2025-09-18)
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: sprint-plan
+  Created: 2025-09-16T18:35:00Z | Updated: 2025-09-16T20:10:29Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/50
+
+### Milestone name (exact)
+
+Sprint 5 — CI Gates & Supply-Chain Hygiene (2025-09-16 → 2025-09-18)
+
+### Start date (YYYY-MM-DD)
+
+2025-09-16
+
+### End date (YYYY-MM-DD)
+
+2025-09-18
+
+### Sprint Goal
+
+Increase signal/noise and safety in CI by hardening PR gates and pinning supply-chain actions.
+**Outcome**: fewer false positives/negatives, clearer contributor UX, and reduced CI waste.
+
+### Scope (Committed P0s)
+
+- #42 **chore(ci): refine PR issue gate** — Draft skip, better patterns (word boundaries, Refs,
+    cross-repo, URLs), keep `no-issue` bypass.
+- #41 **chore(ci): re-run PR issue gate** — Re-trigger on `labeled`/`unlabeled` and
+    `ready_for_review` so checks reflect label and draft state changes.
+- #40 **chore(ci): detect co-located tests** — Extend tests filter to catch `**/*.test.*`,
+    … (truncated)
+
+#51 [CLOSED] chore(ci): fix invalid `actions/add-to-project` reference
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: type:tech-debt
+  Created: 2025-09-16T18:40:23Z | Updated: 2025-09-16T20:08:04Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/51
+
+### Area / Scope (optional)
+
+Process/Project
+
+### Debt type
+
+Infra
+
+### Why now (risk/benefit)
+
+The current workflow fails immediately with:
+
+```
+
+Error: Unable to resolve action `actions/add-to-project@v1`, unable to find version `v1`
+
+```
+
+This blocks automation of milestone/issue/project syncing.
+Fixing the action reference unblocks the workflow and restores project hygiene automation.
+
+### Proposed change
+
+- Replace `actions/add-to-project@v1` with the correct version:
+    … (truncated)
+
+#52 [OPEN] chore(process): remove duplicate `chore.yml` issue template
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P2, type:tech-debt
+  Created: 2025-09-16T18:43:17Z | Updated: 2025-09-16T18:43:17Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/52
+
+### Area / Scope (optional)
+
+Process/Project
+
+### Debt type
+
+Cleanup
+
+### Why now (risk/benefit)
+
+We currently maintain **two overlapping templates** for non-feature work:
+- `chore.yml` → lightweight “Chore / Task”
+- `tech-debt.yml` → structured “Tech Debt / Chore”
+
+This causes contributor confusion (which one to use?) and label inconsistency (`type:chore` vs
+    `type: tech-debt`).
+By consolidating on a single, structured template we reduce ambiguity, simplify triage, and ensure
+    higher quality issue descriptions.
+
+### Proposed change
+
+- Remove `ISSUE_TEMPLATE/chore.yml`.
+- Update documentation (if any references exist).
+- Standardize on `tech-debt.yml` for chores and tech debt.
+    … (truncated)
+
+#53 [OPEN] chore(process): document issue-creation workflow
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P2, type:tech-debt
+  Created: 2025-09-16T19:17:16Z | Updated: 2025-09-16T19:20:25Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/53
+
+### Area / Scope (optional)
+
+Process/Project
+
+### Debt type
+
+Process
+
+### Why now (risk/benefit)
+
+We currently lack a clear, documented workflow for **who creates issues, how they are labeled, and
+    how the PO approves them**.
+Without this, developers may hesitate to capture bugs/tech debt, or POs may feel overloaded managing
+    everything.
+A written agreement will reduce confusion and support consistent backlog hygiene.
+
+### Proposed change
+
+- Add a new section to `docs/Ways-of-Working.md`:
+  - Define that **developers create issues**, but **PO curates/approves** them
+  - Document the lifecycle from creation → triage → PO review → sprint planning
+  - Clarify labeling expectations (`priority:P3` default, `triage`, etc.)
+- Ensure templates (bug, tech-debt, etc.) align with this workflow.
+
+    … (truncated)
+
+#55 [CLOSED] chore(workflows): auto-add selected issue templates to project
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: -
+  Created: 2025-09-16T19:56:23Z | Updated: 2025-09-16T20:08:04Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/55
+
+### Area / Scope (optional)
+
+Process/Project
+
+### Debt type
+
+Process
+
+### Why now (risk/benefit)
+
+Currently, only the `add-to-project.yml` workflow adds issues to the project when opened, but this
+    requires manual triage for some issue types.
+By embedding project auto-add logic in selected issue templates, we can ensure consistency and
+    reduce manual steps, while keeping docs/spike issues out of the backlog by default.
+
+### Proposed change
+
+- Update `.github/ISSUE_TEMPLATE/` files:
+  - ✅ Add project auto-add to: `bug.yml`, `feature.yml`, `sprint-plan.yml`, `tech-debt.yml`
+  - 🚫 Do not add to: `docs-fast-track.yml`, `spike.yml`
+- Reuse the existing `add-to-project.yml` workflow for consistency.
+- Validate templates remain correct YAML.
+
+### Acceptance Criteria (checklist)
+    … (truncated)
+
+#56 [CLOSED] chore(forms): fix project schema in issue templates
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P0, size:XS, area:process, type:tech-debt
+  Created: 2025-09-17T06:38:47Z | Updated: 2025-09-19T12:39:43Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/56
+
+### Why now (risk/benefit)
+Issue forms currently use an **unsupported schema** for `projects:`.
+They include nested objects (`url` + `workflow`), which GitHub ignores. This prevents issues from
+    being auto-assigned to the intended project and breaks form rendering.
+
+Fixing this ensures:
+- Issues are automatically added to the right project (`thenarfer/1`).
+- Templates stay valid and maintainable.
+- No reliance on invalid YAML fields that could silently fail.
+
+### Proposed change
+- Update affected templates:
+  - `.github/ISSUE_TEMPLATE/bug.yml`
+  - `.github/ISSUE_TEMPLATE/feature.yml`
+  - `.github/ISSUE_TEMPLATE/sprint-plan.yml`
+  - `.github/ISSUE_TEMPLATE/tech-debt.yml`
+- Replace blocks like:
+
+  ```yaml
+  projects:
+    - url: https://github.com/users/thenarfer/projects/1
+      workflow: .github/workflows/add-to-project.yml
+
+
+    … (truncated)
+
+#57 [OPEN] chore(workflows): fix duplicate variable declaration in sprint-digest
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: -
+  Created: 2025-09-17T18:57:14Z | Updated: 2025-09-17T18:58:22Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/57
+
+### Why now (risk/benefit)
+The `sprint-digest.yml` workflow failed with:
+
+```
+
+SyntaxError: Identifier 'body' has already been declared
+
+```
+
+This happened because the `body` variable was declared twice in the same block of the GitHub Script.
+Fixing this ensures the workflow runs reliably and produces the daily sprint digest.
+
+### Proposed change
+- Ensure only one `const body` declaration exists in the digest loop.
+- Keep the single `body` array build that includes milestone stats.
+- Verify the script runs and successfully posts comments.
+
+### Acceptance Criteria (checklist)
+- [ ] Workflow runs without syntax errors.
+- [ ] Digest comments are posted to the sprint plan issue(s).
+- [ ] Code is clean and contains only a single `body` declaration.
+- [ ] CI green.
+- [ ] Rollback plan: revert workflow if digest posting breaks.
+
+    … (truncated)
+
+#58 [OPEN] chore(workflow): supply github-token to add-to-project + ensure PAT secret
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P0, area:process, type:tech-debt
+  Created: 2025-09-18T07:20:17Z | Updated: 2025-09-19T08:49:24Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/58
+
+**Area / Scope:** Tests/CI
+
+**Debt type:** Infra
+
+**Why now (risk/benefit):**
+Risk reduction - prevents silent failures when PROJECT_TOKEN is missing. Improves maintainability
+    with pinned action versions and better error handling. Enhances developer ergonomics with manual
+    triggering capability and informative feedback.
+
+**Proposed change:**
+Enhance the GitHub workflow for adding issues to projects with:
+- Guard checks for missing PROJECT_TOKEN with helpful error messages
+- Manual workflow_dispatch trigger for re-syncing issues
+- Pinned GitHub action versions for stability
+- Better issue resolution logic supporting both automatic and manual triggers
+- Proper permissions specification for security
+
+**Acceptance Criteria (checklist):**
+- [x] No functional behavior change (unless stated)
+- [x] CI green; tests updated if necessary
+- [x] Docs/README updated if user-visible
+- [x] Rollback plan (or safely reversible)
+
+**Ready to start (DoR):**
+    … (truncated)
+
+#62 [OPEN] chore(repo): ignore local (.secrets) artifacts
+  Repo: thenarfer/cloud-starter
+  By: thenarfer | Assignees: thenarfer
+  Labels: priority:P0, size:XS, area:process, type:tech-debt
+  Created: 2025-09-19T08:33:06Z | Updated: 2025-09-19T08:35:57Z
+  URL: https://github.com/thenarfer/cloud-starter/issues/62
+
+**Why now (risk/benefit):**
+Risk reduction - prevents accidental commit of sensitive local configuration files (.secrets) and
+    local development tooling artifacts (.act files). Improves developer ergonomics by keeping the
+    repository clean.
+
+**Proposed change:**
+Update `.gitignore` to exclude local development tooling files:
+- `.secrets` directory for sensitive local configuration
+- `.act-*.json` and related files for GitHub Actions local testing
+- `.github/metrics/` directory for local metrics data
+
+**Acceptance Criteria (checklist):**
+- [x] No functional behavior change (unless stated)
+- [x] CI green; tests updated if necessary
+- [x] Docs/README updated if user-visible
+- [x] Rollback plan (or safely reversible)
+
+**Ready to start (DoR):**
+- [x] Impact clarified (risk/benefit)
+- [x] Scope small enough for a single PR (or clearly chunked)
+
+
+================================================================================
+Repositories processed: 1
+Issues exported: 35
+================================================================================
